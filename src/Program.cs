@@ -11,7 +11,7 @@ public class Program
 
         try
         {
-            await rootCommand.InvokeAsync(args);
+            await rootCommand.Parse(args).InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -22,50 +22,65 @@ public class Program
 
     private static RootCommand BuildCommand()
     {
-        var directoryOption = new Option<string>(
-            ["--directory", "-d"],
-            () => ".",
-            "Web content directory.");
+        var directoryOption = new Option<string>("--directory", ["-d"])
+        {
+            Description = "Web content directory.",
+            DefaultValueFactory = _ => "."
+        };
 
-        var portOption = new Option<int>(
-            ["--port", "-p"],
-            () => 8080,
-            "HTTP server port.");
+        var portOption = new Option<int>("--port", ["-p"])
+        {
+            Description = "HTTP server port.",
+            DefaultValueFactory = _ => 8080
+        };
 
-        var httpsOption = new Option<bool>(
-            "--use-https",
-            () => false,
-            "Enable HTTPS");
+        var httpsOption = new Option<bool>("--use-https")
+        {
+            Description = "Enable HTTPS",
+            DefaultValueFactory = _ => false
+        };
 
-        var verboseOption = new Option<bool>(
-            ["--verbose", "-v"],
-            () => false,
-            "Verbose log");
+        var verboseOption = new Option<bool>("--verbose", ["-v"])
+        {
+            Description = "Verbose log",
+            DefaultValueFactory = _ => false
+        };
 
-        var browserOption = new Option<bool>(
-            "--directory-browser",
-            () => false,
-            "Directory browser");
+        var browserOption = new Option<bool>("--directory-browser")
+        {
+            Description = "Directory browser",
+            DefaultValueFactory = _ => false
+        };
 
-        var certOption = new Option<string?>(
-            "--cert",
-            "Path to a PFX certificate file for HTTPS.");
+        var certOption = new Option<string?>("--cert")
+        {
+            Description = "Path to a PFX certificate file for HTTPS."
+        };
 
-        var certPasswordOption = new Option<string?>(
-            "--cert-password",
-            "Password for the PFX certificate file.");
+        var certPasswordOption = new Option<string?>("--cert-password")
+        {
+            Description = "Password for the PFX certificate file."
+        };
 
         var rootCommand = new RootCommand("Jerry, a static web server based on ASP.NET Core.");
-        rootCommand.AddOption(directoryOption);
-        rootCommand.AddOption(portOption);
-        rootCommand.AddOption(httpsOption);
-        rootCommand.AddOption(browserOption);
-        rootCommand.AddOption(verboseOption);
-        rootCommand.AddOption(certOption);
-        rootCommand.AddOption(certPasswordOption);
+        rootCommand.Add(directoryOption);
+        rootCommand.Add(portOption);
+        rootCommand.Add(httpsOption);
+        rootCommand.Add(browserOption);
+        rootCommand.Add(verboseOption);
+        rootCommand.Add(certOption);
+        rootCommand.Add(certPasswordOption);
 
-        rootCommand.SetHandler(async (path, port, https, directoryBrowser, verbose, certPath, certPassword) =>
+        rootCommand.SetAction(async (parseResult, cancellationToken) =>
         {
+            var path = parseResult.GetValue(directoryOption)!;
+            var port = parseResult.GetValue(portOption);
+            var https = parseResult.GetValue(httpsOption);
+            var directoryBrowser = parseResult.GetValue(browserOption);
+            var verbose = parseResult.GetValue(verboseOption);
+            var certPath = parseResult.GetValue(certOption);
+            var certPassword = parseResult.GetValue(certPasswordOption);
+
             var webRoot = Path.GetFullPath(path);
             if (!Directory.Exists(webRoot))
             {
@@ -76,9 +91,9 @@ public class Program
 
             var host = BuildApp(webRoot, port, https, directoryBrowser, verbose, certPath, certPassword);
             host.Logger.LogInformation("Serving directory: '{WebRoot}'", webRoot);
-            await host.RunAsync();
+            await host.RunAsync(cancellationToken);
             Console.WriteLine("Server stopped.");
-        }, directoryOption, portOption, httpsOption, browserOption, verboseOption, certOption, certPasswordOption);
+        });
 
         return rootCommand;
     }

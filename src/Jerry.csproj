@@ -3,7 +3,7 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
-        <Version>1.0.0</Version>
+        <Version>1.1.0</Version>
         <ImplicitUsings>enable</ImplicitUsings>
         <IsTestProject>false</IsTestProject>
         <Company>edi.wang</Company>
@@ -18,6 +18,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
+        <PackageReference Include="System.CommandLine" Version="2.0.3" />
     </ItemGroup>
 </Project>
