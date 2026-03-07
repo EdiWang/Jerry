@@ -66,8 +66,16 @@ public class Program
 
         rootCommand.SetHandler(async (path, port, https, directoryBrowser, verbose, certPath, certPassword) =>
         {
-            var host = BuildApp(path, port, https, directoryBrowser, verbose, certPath, certPassword);
-            LogInformation(host, $"Serving directory: '{path}'");
+            var webRoot = Path.GetFullPath(path);
+            if (!Directory.Exists(webRoot))
+            {
+                Console.Error.WriteLine($"Error: directory '{webRoot}' does not exist.");
+                Environment.Exit(1);
+                return;
+            }
+
+            var host = BuildApp(webRoot, port, https, directoryBrowser, verbose, certPath, certPassword);
+            host.Logger.LogInformation("Serving directory: '{WebRoot}'", webRoot);
             await host.RunAsync();
             Console.WriteLine("Server stopped.");
         }, directoryOption, portOption, httpsOption, browserOption, verboseOption, certOption, certPasswordOption);
@@ -75,15 +83,14 @@ public class Program
         return rootCommand;
     }
 
-    private static WebApplication BuildApp(string path, int port, bool https, bool directoryBrowser, bool verbose, string? certPath, string? certPassword)
+    private static WebApplication BuildApp(string webRoot, int port, bool https, bool directoryBrowser, bool verbose, string? certPath, string? certPassword)
     {
-        var webRoot = Path.GetFullPath(path);
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             WebRootPath = webRoot
         });
 
-        builder.Logging.SetMinimumLevel(verbose ? LogLevel.Trace : LogLevel.Information);
+        builder.Logging.SetMinimumLevel(verbose ? LogLevel.Debug : LogLevel.Information);
 
         if (directoryBrowser) builder.Services.AddDirectoryBrowser();
 
@@ -144,8 +151,4 @@ public class Program
         }
     }
 
-    private static void LogInformation(WebApplication host, string message)
-    {
-        host.Logger.LogInformation(message);
     }
-}
