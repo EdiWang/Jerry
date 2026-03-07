@@ -47,24 +47,35 @@ public class Program
             () => false,
             "Directory browser");
 
+        var certOption = new Option<string?>(
+            "--cert",
+            "Path to a PFX certificate file for HTTPS.");
+
+        var certPasswordOption = new Option<string?>(
+            "--cert-password",
+            "Password for the PFX certificate file.");
+
         var rootCommand = new RootCommand("Jerry, a static web server based on ASP.NET Core.");
         rootCommand.AddOption(directoryOption);
         rootCommand.AddOption(portOption);
         rootCommand.AddOption(httpsOption);
         rootCommand.AddOption(browserOption);
         rootCommand.AddOption(verboseOption);
+        rootCommand.AddOption(certOption);
+        rootCommand.AddOption(certPasswordOption);
 
-        rootCommand.SetHandler(async (path, port, https, directoryBrowser, verbose) =>
+        rootCommand.SetHandler(async (path, port, https, directoryBrowser, verbose, certPath, certPassword) =>
         {
-            var host = BuildApp(path, port, https, directoryBrowser, verbose);
+            var host = BuildApp(path, port, https, directoryBrowser, verbose, certPath, certPassword);
             LogInformation(host, $"Serving directory: '{path}'");
             await host.RunAsync();
-        }, directoryOption, portOption, httpsOption, browserOption, verboseOption);
+            Console.WriteLine("Server stopped.");
+        }, directoryOption, portOption, httpsOption, browserOption, verboseOption, certOption, certPasswordOption);
 
         return rootCommand;
     }
 
-    private static WebApplication BuildApp(string path, int port, bool https, bool directoryBrowser, bool verbose)
+    private static WebApplication BuildApp(string path, int port, bool https, bool directoryBrowser, bool verbose, string? certPath, string? certPassword)
     {
         var webRoot = Path.GetFullPath(path);
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -78,7 +89,7 @@ public class Program
 
         builder.Services.AddResponseCompression();
 
-        ConfigureKestrel(builder.WebHost, port, https);
+        ConfigureKestrel(builder.WebHost, port, https, certPath, certPassword);
 
         var host = builder.Build();
 
@@ -87,13 +98,23 @@ public class Program
         return host;
     }
 
-    private static void ConfigureKestrel(IWebHostBuilder webHostBuilder, int port, bool https)
+    private static void ConfigureKestrel(IWebHostBuilder webHostBuilder, int port, bool https, string? certPath, string? certPassword)
     {
         webHostBuilder.ConfigureKestrel(options =>
         {
-            if (https)
+            if (https || !string.IsNullOrEmpty(certPath))
             {
-                options.ListenAnyIP(port, listenOptions => listenOptions.UseHttps());
+                options.ListenAnyIP(port, listenOptions =>
+                {
+                    if (!string.IsNullOrEmpty(certPath))
+                    {
+                        listenOptions.UseHttps(certPath, certPassword);
+                    }
+                    else
+                    {
+                        listenOptions.UseHttps();
+                    }
+                });
             }
             else
             {
