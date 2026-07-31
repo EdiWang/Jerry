@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jerry Test Site</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <img src="/assets/logo.svg" alt="Jerry test logo" width="96" height="96">
+      <div>
+        <h1>Jerry Test Site</h1>
+        <p>This static site exercises default files, assets, unknown file types, directory browsing, no-cache headers, and SPA fallback.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Static assets</h2>
+      <p id="script-status">JavaScript has not run yet.</p>
+      <ul>
+        <li><a href="/assets/app.js">JavaScript file</a></li>
+        <li><a href="/data/sample.jerrytest">Unknown extension file</a></li>
+        <li><a href="/pages/about/">Nested default page</a></li>
+        <li><a href="/downloads/">Directory browser target</a></li>
+      </ul>
+    </section>
+  </main>
+  <script src="/assets/app.js"></script>
+</body>
+</html>
