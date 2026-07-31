@@ -55,6 +55,18 @@ public class Program
             DefaultValueFactory = _ => false
         };
 
+        var noCacheOption = new Option<bool>("--no-cache")
+        {
+            Description = "Disable browser caching for served responses.",
+            DefaultValueFactory = _ => false
+        };
+
+        var spaFallbackOption = new Option<bool>("--spa-fallback")
+        {
+            Description = "Serve index.html for unknown extensionless paths.",
+            DefaultValueFactory = _ => false
+        };
+
         var certOption = new Option<string?>("--cert")
         {
             Description = "Path to a PFX certificate file for HTTPS."
@@ -76,6 +88,8 @@ public class Program
         rootCommand.Add(httpsOption);
         rootCommand.Add(browserOption);
         rootCommand.Add(verboseOption);
+        rootCommand.Add(noCacheOption);
+        rootCommand.Add(spaFallbackOption);
         rootCommand.Add(certOption);
         rootCommand.Add(certPasswordOption);
         rootCommand.Add(certPasswordEnvOption);
@@ -87,6 +101,8 @@ public class Program
             var https = parseResult.GetValue(httpsOption);
             var directoryBrowser = parseResult.GetValue(browserOption);
             var verbose = parseResult.GetValue(verboseOption);
+            var noCache = parseResult.GetValue(noCacheOption);
+            var spaFallback = parseResult.GetValue(spaFallbackOption);
             var certPath = parseResult.GetValue(certOption);
             var certPassword = parseResult.GetValue(certPasswordOption);
             var certPasswordEnv = parseResult.GetValue(certPasswordEnvOption);
@@ -97,7 +113,7 @@ public class Program
                 return;
             }
 
-            var host = BuildApp(webRoot, port, https, directoryBrowser, verbose, resolvedCertPath, resolvedCertPassword);
+            var host = BuildApp(webRoot, port, https, directoryBrowser, verbose, noCache, spaFallback, resolvedCertPath, resolvedCertPassword);
             host.Logger.LogInformation("Serving directory: '{WebRoot}'", webRoot);
             await host.RunAsync(cancellationToken);
             Console.WriteLine("Server stopped.");
@@ -200,7 +216,7 @@ public class Program
         return false;
     }
 
-    private static WebApplication BuildApp(string webRoot, int port, bool https, bool directoryBrowser, bool verbose, string? certPath, string? certPassword)
+    private static WebApplication BuildApp(string webRoot, int port, bool https, bool directoryBrowser, bool verbose, bool noCache, bool spaFallback, string? certPath, string? certPassword)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
@@ -217,7 +233,7 @@ public class Program
 
         var host = builder.Build();
 
-        ConfigureMiddleware(host, directoryBrowser);
+        ConfigureMiddleware(host, directoryBrowser, noCache, spaFallback);
 
         return host;
     }
@@ -249,8 +265,20 @@ public class Program
         });
     }
 
-    private static void ConfigureMiddleware(WebApplication host, bool directoryBrowser)
+    private static void ConfigureMiddleware(WebApplication host, bool directoryBrowser, bool noCache, bool spaFallback)
     {
+        if (noCache)
+        {
+            host.Use(async (context, next) =>
+            {
+                context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
+                context.Response.Headers.Pragma = "no-cache";
+                context.Response.Headers.Expires = "0";
+
+                await next();
+            });
+        }
+
         host.UseResponseCompression();
         host.UseDefaultFiles();
         host.UseStaticFiles(new StaticFileOptions
@@ -264,6 +292,33 @@ public class Program
             host.UseDirectoryBrowser(new DirectoryBrowserOptions
             {
                 FileProvider = fileProvider
+            });
+        }
+
+        if (spaFallback)
+        {
+            var fileProvider = new PhysicalFileProvider(host.Environment.WebRootPath);
+            host.Use(async (context, next) =>
+            {
+                await next();
+
+                if (context.Response.HasStarted ||
+                    context.Response.StatusCode != StatusCodes.Status404NotFound ||
+                    (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)) ||
+                    Path.HasExtension(context.Request.Path.Value))
+                {
+                    return;
+                }
+
+                var indexFile = fileProvider.GetFileInfo("index.html");
+                if (!indexFile.Exists)
+                {
+                    return;
+                }
+
+                context.Response.StatusCode = StatusCodes.Status200OK;
+                context.Response.ContentType = "text/html; charset=utf-8";
+                await context.Response.SendFileAsync(indexFile, context.RequestAborted);
             });
         }
     }

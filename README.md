@@ -36,6 +36,8 @@ Options:
   --use-https                      Enable HTTPS
   --directory-browser              Directory browser
   -v, --verbose                    Verbose log
+  --no-cache                       Disable browser caching for served responses.
+  --spa-fallback                   Serve index.html for unknown extensionless paths.
   --cert <cert>                    Path to a PFX certificate file for HTTPS.
   --cert-password <cert-password>  Password for the PFX certificate file.
   --cert-password-env <cert-password-env>  Environment variable name that contains the PFX certificate password.
@@ -55,6 +57,12 @@ Serve `E:\Workspace\wwwtest` on port 8080 with directory browser
 
 ```powershell
 jerry -d "E:\Workspace\wwwtest" --directory-browser
+```
+
+Serve a single-page app and disable browser caching
+
+```powershell
+jerry -d "E:\Workspace\spa-dist" --spa-fallback --no-cache
 ```
 
 Serve `E:\Workspace\wwwtest` with HTTPS and a PFX certificate
