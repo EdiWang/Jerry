@@ -5,6 +5,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <Version>1.1.2</Version>
         <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
         <IsTestProject>false</IsTestProject>
         <Company>edi.wang</Company>
         <Product>Jerry</Product>
